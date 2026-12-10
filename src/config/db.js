@@ -17,13 +17,17 @@ const pool = mysql.createPool({
 });
 
 // Función para verificar que la base de datos responde al encender el servidor
-async function verificarConexionBD() {
+// Recibe el pool por parámetro (por defecto el real) para poder probarla sin MySQL (FPI-14).
+// Devuelve true/false para que quien la llame sepa si la base respondió.
+async function verificarConexionBD(poolConexiones = pool) {
     try {
-        const conexion = await pool.getConnection();
+        const conexion = await poolConexiones.getConnection();
         console.log('✅ Conexión exitosa a la base de datos MySQL (petly_db)');
         conexion.release();
+        return true;
     } catch (error) {
         console.error('❌ Error al conectar con MySQL. Verifica tu clave en el archivo .env:', error.message);
+        return false;
     }
 }
 

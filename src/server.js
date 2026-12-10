@@ -15,6 +15,7 @@ const {
     obtenerSesionActual,
     cerrarSesion
 } = require('./controllers/authController');
+const { crearManejadoresCatalogo } = require('./rutas/catalogo');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -49,40 +50,10 @@ app.post('/api/auth/login', iniciarSesion);
 app.get('/api/auth/sesion', obtenerSesionActual);
 app.post('/api/auth/logout', cerrarSesion);
 
-// 5. RUTA DE CATÁLOGO REAL DESDE MYSQL
-app.get('/api/productos', async (req, res) => {
-    try {
-        const [filas] = await pool.execute(
-            `SELECT p.id_producto, p.id_categoria, c.nombre_categoria, p.nombre_producto,
-                    p.descripcion, p.precio, p.precio_promocion, p.en_promocion,
-                    p.stock, p.stock_minimo, p.imagen_url
-             FROM productos p
-             INNER JOIN categorias c ON p.id_categoria = c.id_categoria
-             WHERE p.activo = TRUE
-             ORDER BY p.id_producto ASC`
-        );
-        res.json({ ok: true, productos: filas });
-    } catch (error) {
-        console.error('Error al consultar productos:', error.message);
-        res.status(500).json({ ok: false, mensaje: 'Error al obtener el catálogo de productos' });
-    }
-});
-
-// 6. RUTA DE SERVICIOS DESDE MYSQL
-app.get('/api/servicios', async (req, res) => {
-    try {
-        const [filas] = await pool.execute(
-            `SELECT id_servicio, nombre_servicio, tipo_servicio, descripcion, precio_base, duracion_minutos
-             FROM servicios
-             WHERE activo = TRUE
-             ORDER BY id_servicio ASC`
-        );
-        res.json({ ok: true, servicios: filas });
-    } catch (error) {
-        console.error('Error al consultar servicios:', error.message);
-        res.status(500).json({ ok: false, mensaje: 'Error al obtener los servicios' });
-    }
-});
+// 5 y 6. Catálogo de productos y servicios desde MySQL (manejadores en src/rutas/catalogo.js)
+const catalogo = crearManejadoresCatalogo(pool);
+app.get('/api/productos', catalogo.listarProductos);
+app.get('/api/servicios', catalogo.listarServicios);
 
 // 7. Iniciar el servidor, verificar MySQL y asegurar cuenta Admin
 app.listen(PORT, async () => {
