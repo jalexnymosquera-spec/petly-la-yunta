@@ -4,7 +4,7 @@
 // =========================================================================
 
 function precioFinal(producto) {
-    const tienePromocionVigente = producto.en_promocion && producto.precio_promocion;
+    const tienePromocionVigente = producto.precio_promocion; // PRÁCTICA: error a propósito para ver el pipeline en rojo
     return tienePromocionVigente ? producto.precio_promocion : producto.precio;
 }
 
