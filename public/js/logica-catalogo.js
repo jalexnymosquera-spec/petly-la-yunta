@@ -43,6 +43,39 @@ function filtrarPorCategoria(productos, categoria) {
     return productos.filter(producto => String(producto.id_categoria) === categoria);
 }
 
+// Regla del carrito: agrega un producto respetando el stock. No toca el DOM para poder probarla
+// en aislamiento (FPI-14). Devuelve un carrito nuevo y no modifica el recibido.
+function agregarAlCarrito(carrito, producto, cantidadSolicitada) {
+    if (!producto) {
+        return { ok: false, carrito, mensaje: null };
+    }
+    const cantidad = parseInt(cantidadSolicitada, 10) || 1;
+    const existente = carrito.find(item => item.id_producto === producto.id_producto);
+
+    if (existente) {
+        if (existente.cantidad + cantidad > producto.stock) {
+            return { ok: false, carrito, mensaje: `Superas el stock disponible (${producto.stock} unidades).` };
+        }
+        return {
+            ok: true,
+            carrito: carrito.map(item => item === existente ? { ...item, cantidad: item.cantidad + cantidad } : item),
+            mensaje: `Se agregaron ${cantidad} unidad(es) de "${producto.nombre_producto}" al carrito.`
+        };
+    }
+
+    return {
+        ok: true,
+        carrito: [...carrito, {
+            id_producto: producto.id_producto,
+            nombre: producto.nombre_producto,
+            precio: precioFinal(producto),
+            stockMax: producto.stock,
+            cantidad
+        }],
+        mensaje: `Se agregaron ${cantidad} unidad(es) de "${producto.nombre_producto}" al carrito.`
+    };
+}
+
 if (typeof module !== 'undefined') {
-    module.exports = { escaparHTML, precioFinal, formatearCOP, calcularTotalesCarrito, filtrarPorTexto, filtrarPorCategoria };
+    module.exports = { escaparHTML, precioFinal, formatearCOP, calcularTotalesCarrito, filtrarPorTexto, filtrarPorCategoria, agregarAlCarrito };
 }

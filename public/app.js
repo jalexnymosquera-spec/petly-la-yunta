@@ -212,33 +212,17 @@ window.verFichaProducto = function(idProducto) {
 
 window.agregarConCantidad = function(idProducto, inputId) {
     const prod = productosCatalogo.find(p => p.id_producto === idProducto);
-    if (!prod) return;
-
     const inputElem = document.getElementById(inputId);
-    const cantidadElegida = inputElem ? (parseInt(inputElem.value) || 1) : 1;
+    const resultado = agregarAlCarrito(carrito, prod, inputElem ? inputElem.value : 1);
 
-    const itemExistente = carrito.find(item => item.id_producto === idProducto);
-    const precioVigente = precioFinal(prod);
-
-    if (itemExistente) {
-        if (itemExistente.cantidad + cantidadElegida > prod.stock) {
-            mostrarAlerta(`Superas el stock disponible (${prod.stock} unidades).`, 'warning');
-            return;
-        }
-        itemExistente.cantidad += cantidadElegida;
-    } else {
-        carrito.push({
-            id_producto: prod.id_producto,
-            nombre: prod.nombre_producto,
-            precio: precioVigente,
-            stockMax: prod.stock,
-            cantidad: cantidadElegida
-        });
+    if (!resultado.ok) {
+        if (resultado.mensaje) mostrarAlerta(resultado.mensaje, 'warning');
+        return;
     }
-
+    carrito = resultado.carrito;
     if (inputElem) inputElem.value = 1;
     actualizarVistaCarrito();
-    mostrarAlerta(`Se agregaron ${cantidadElegida} unidad(es) de "${prod.nombre_producto}" al carrito.`);
+    mostrarAlerta(resultado.mensaje);
 };
 
 window.cambiarCantidadEnCarrito = function(indice, cambio) {
