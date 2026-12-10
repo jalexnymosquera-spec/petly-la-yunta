@@ -1,0 +1,48 @@
+# Pipeline de Integración Continua de Petly (FPI-15)
+# Se ejecuta en cada Pull Request hacia main y en cada push a main.
+# Si cualquiera de los pasos falla, el check "Build, Lint y Test" queda en rojo y
+# la regla de protección de main impide fusionar el PR.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read          # el pipeline solo lee el código; no necesita escribir en el repositorio
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Build, Lint y Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Instalar dependencias exactas (package-lock.json)
+        run: npm ci
+
+      - name: Build (verificar sintaxis de servidor y frontend)
+        run: npm run build
+
+      - name: Lint (ESLint)
+        run: npm run lint
+
+      - name: Test (node --test)
+        run: npm test
+        # Las pruebas usan stubs y mocks: no necesitan MySQL ni credenciales.
+        # Si un job futuro necesita la base de datos, la clave se lee de
+        # secrets.NOMBRE configurado en Settings → Secrets, nunca en texto plano.
