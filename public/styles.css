@@ -276,6 +276,12 @@ body {
     border: 1px solid rgba(105, 126, 80, 0.28);
 }
 
+.badge-agotado {
+    background-color: #b3261e;
+    color: #ffffff;
+    border-color: #b3261e;
+}
+
 .price-current {
     font-size: 1.28rem;
     font-weight: 800;

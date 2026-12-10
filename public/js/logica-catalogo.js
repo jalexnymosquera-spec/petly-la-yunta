@@ -43,26 +43,37 @@ function filtrarPorCategoria(productos, categoria) {
     return productos.filter(producto => String(producto.id_categoria) === categoria);
 }
 
+// Un producto sin existencias no se puede vender (HU02, escenario "Producto agotado").
+function estaAgotado(producto) {
+    return producto.stock <= 0;
+}
+
 // Regla del carrito: agrega un producto respetando el stock. No toca el DOM para poder probarla
 // en aislamiento (FPI-14). Devuelve un carrito nuevo y no modifica el recibido.
+// BUG-01 (FPI-15): antes el stock solo se comparaba si el producto ya estaba en el carrito.
 function agregarAlCarrito(carrito, producto, cantidadSolicitada) {
     if (!producto) {
         return { ok: false, carrito, mensaje: null };
     }
+    if (estaAgotado(producto)) {
+        return { ok: false, carrito, mensaje: `"${producto.nombre_producto}" está agotado.` };
+    }
     const cantidad = parseInt(cantidadSolicitada, 10) || 1;
     const existente = carrito.find(item => item.id_producto === producto.id_producto);
+    const yaEnCarrito = existente ? existente.cantidad : 0;
 
+    if (yaEnCarrito + cantidad > producto.stock) {
+        return { ok: false, carrito, mensaje: `Superas el stock disponible (${producto.stock} unidades).` };
+    }
+
+    const mensaje = `Se agregaron ${cantidad} unidad(es) de "${producto.nombre_producto}" al carrito.`;
     if (existente) {
-        if (existente.cantidad + cantidad > producto.stock) {
-            return { ok: false, carrito, mensaje: `Superas el stock disponible (${producto.stock} unidades).` };
-        }
         return {
             ok: true,
             carrito: carrito.map(item => item === existente ? { ...item, cantidad: item.cantidad + cantidad } : item),
-            mensaje: `Se agregaron ${cantidad} unidad(es) de "${producto.nombre_producto}" al carrito.`
+            mensaje
         };
     }
-
     return {
         ok: true,
         carrito: [...carrito, {
@@ -72,10 +83,10 @@ function agregarAlCarrito(carrito, producto, cantidadSolicitada) {
             stockMax: producto.stock,
             cantidad
         }],
-        mensaje: `Se agregaron ${cantidad} unidad(es) de "${producto.nombre_producto}" al carrito.`
+        mensaje
     };
 }
 
 if (typeof module !== 'undefined') {
-    module.exports = { escaparHTML, precioFinal, formatearCOP, calcularTotalesCarrito, filtrarPorTexto, filtrarPorCategoria, agregarAlCarrito };
+    module.exports = { escaparHTML, precioFinal, formatearCOP, calcularTotalesCarrito, filtrarPorTexto, filtrarPorCategoria, agregarAlCarrito, estaAgotado };
 }

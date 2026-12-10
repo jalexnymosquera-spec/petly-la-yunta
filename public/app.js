@@ -93,6 +93,8 @@ function mostrarAlerta(mensaje, tipo = 'success') {
 function crearTarjetaHTML(prod, prefijoId) {
     const precioVigente = precioFinal(prod);
     const inputId = `qty-${prefijoId}-${prod.id_producto}`;
+    const agotado = estaAgotado(prod);
+    const deshabilitado = agotado ? 'disabled' : '';
 
     return `
         <div class="col-sm-6 col-lg-4">
@@ -100,7 +102,9 @@ function crearTarjetaHTML(prod, prefijoId) {
                 <div class="product-img-wrapper">
                     ${prod.en_promocion ? '<span class="badge-promo"><i class="bi bi-tag-fill me-1"></i>PROMOCIÓN</span>' : ''}
                     ${prod.mas_vendido ? '<span class="badge-bestseller"><i class="bi bi-star-fill me-1"></i>Más Vendido del Mes</span>' : ''}
-                    <span class="badge-stock">Stock: ${prod.stock}</span>
+                    ${agotado
+                        ? '<span class="badge-stock badge-agotado">Agotado</span>'
+                        : `<span class="badge-stock">Stock: ${prod.stock}</span>`}
                     <i class="bi ${prod.icono}" style="font-size: 3.6rem; color: var(--green-primary);"></i>
                 </div>
                 <div class="p-3 d-flex flex-column flex-grow-1">
@@ -115,9 +119,9 @@ function crearTarjetaHTML(prod, prefijoId) {
                     <div class="d-flex align-items-center justify-content-between mb-3 pt-2 border-top">
                         <span class="small fw-semibold text-muted">Cantidad:</span>
                         <div class="qty-selector">
-                            <button type="button" class="qty-btn" onclick="ajustarInputCantidad('${inputId}', -1, ${prod.stock})">-</button>
-                            <input type="number" id="${inputId}" class="qty-input" value="1" min="1" max="${prod.stock}" readonly>
-                            <button type="button" class="qty-btn" onclick="ajustarInputCantidad('${inputId}', 1, ${prod.stock})">+</button>
+                            <button type="button" class="qty-btn" ${deshabilitado} onclick="ajustarInputCantidad('${inputId}', -1, ${prod.stock})">-</button>
+                            <input type="number" id="${inputId}" class="qty-input" value="1" min="1" max="${prod.stock}" readonly ${deshabilitado}>
+                            <button type="button" class="qty-btn" ${deshabilitado} onclick="ajustarInputCantidad('${inputId}', 1, ${prod.stock})">+</button>
                         </div>
                     </div>
 
@@ -125,8 +129,8 @@ function crearTarjetaHTML(prod, prefijoId) {
                         <button class="btn btn-outline-petly btn-sm w-50" onclick="verFichaProducto(${prod.id_producto})">
                             Ver ficha
                         </button>
-                        <button class="btn btn-petly-green btn-sm w-50" onclick="agregarConCantidad(${prod.id_producto}, '${inputId}')">
-                            <i class="bi bi-cart-plus me-1"></i>Agregar
+                        <button class="btn btn-petly-green btn-sm w-50" ${deshabilitado} onclick="agregarConCantidad(${prod.id_producto}, '${inputId}')">
+                            ${agotado ? 'Agotado' : '<i class="bi bi-cart-plus me-1"></i>Agregar'}
                         </button>
                     </div>
                 </div>
@@ -184,6 +188,7 @@ window.verFichaProducto = function(idProducto) {
     if (!prod) return;
     const precioVigente = precioFinal(prod);
     const modalInputId = `qty-modal-${prod.id_producto}`;
+    const agotado = estaAgotado(prod);
 
     document.getElementById('detalleTitulo').textContent = prod.nombre_producto;
     document.getElementById('detalleCuerpo').innerHTML = `
@@ -203,8 +208,8 @@ window.verFichaProducto = function(idProducto) {
                 <button type="button" class="qty-btn" onclick="ajustarInputCantidad('${modalInputId}', 1, ${prod.stock})">+</button>
             </div>
         </div>
-        <button class="btn btn-petly-yellow w-100" onclick="agregarConCantidad(${prod.id_producto}, '${modalInputId}')" data-bs-dismiss="modal">
-            <i class="bi bi-cart-plus me-1"></i> Agregar al Carrito
+        <button class="btn btn-petly-yellow w-100" ${agotado ? 'disabled' : ''} onclick="agregarConCantidad(${prod.id_producto}, '${modalInputId}')" data-bs-dismiss="modal">
+            ${agotado ? 'Producto agotado' : '<i class="bi bi-cart-plus me-1"></i> Agregar al Carrito'}
         </button>
     `;
     new bootstrap.Modal(document.getElementById('modalDetalleProducto')).show();

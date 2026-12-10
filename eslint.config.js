@@ -23,7 +23,8 @@ module.exports = [
                 // Reglas puras definidas en js/logica-catalogo.js y usadas por app.js
                 escaparHTML: 'readonly', precioFinal: 'readonly', formatearCOP: 'readonly',
                 calcularTotalesCarrito: 'readonly', filtrarPorTexto: 'readonly',
-                filtrarPorCategoria: 'readonly', agregarAlCarrito: 'readonly'
+                filtrarPorCategoria: 'readonly', agregarAlCarrito: 'readonly',
+                estaAgotado: 'readonly'
             }
         }
     }
