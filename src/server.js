@@ -12,13 +12,19 @@ const { pool, verificarConexionBD } = require('./config/db');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Sin SESSION_SECRET cualquiera podría falsificar sesiones: el servidor no arranca sin ella (deuda D4)
+if (!process.env.SESSION_SECRET) {
+    console.error('❌ Falta SESSION_SECRET en el archivo .env. Copia .env.example a .env y define un valor largo y aleatorio.');
+    process.exit(1);
+}
+
 // 1. Middlewares para procesar datos JSON y formularios
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // 2. Configuración segura de sesiones
 app.use(session({
-    secret: process.env.SESSION_SECRET || 'clave_respaldo_petly',
+    secret: process.env.SESSION_SECRET,
     resave: false,
     saveUninitialized: false,
     cookie: {
