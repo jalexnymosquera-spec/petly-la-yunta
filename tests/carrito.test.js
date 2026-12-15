@@ -1,4 +1,5 @@
-// Caja Blanca: un caso por cada camino independiente de agregarAlCarrito (V(G) = 5, FPI-14 C.2)
+// Caja Blanca: un caso por cada camino independiente de agregarAlCarrito.
+// FPI-14: V(G) = 5 (C1 a C5). FPI-15, corrección de BUG-01: V(G) = 7 (se agregan C6 y C7).
 // Función pura: no necesita dobles de prueba.
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -39,4 +40,17 @@ test('C5 · producto ya en el carrito dentro del stock: suma las unidades sin mu
     assert.equal(r.ok, true);
     assert.equal(r.carrito[0].cantidad, 4);
     assert.equal(carrito[0].cantidad, 2);
+});
+
+test('C6 · producto agotado (stock 0): se rechaza con mensaje claro (BUG-01)', () => {
+    const r = agregarAlCarrito([], { ...collar, stock: 0 }, 1);
+    assert.equal(r.ok, false);
+    assert.equal(r.mensaje, '"Kit Collar + Correa" está agotado.');
+    assert.deepEqual(r.carrito, []);
+});
+
+test('C7 · producto nuevo que pide más unidades que el stock: se rechaza (BUG-01)', () => {
+    const r = agregarAlCarrito([], collar, '5');
+    assert.equal(r.ok, false);
+    assert.equal(r.mensaje, 'Superas el stock disponible (4 unidades).');
 });

@@ -16,10 +16,11 @@ test('CN-01 · HU02 "Filtro exacto": al elegir una categoría se muestran solo s
     assert.ok(resultado.every(p => p.id_categoria === 2));
 });
 
-test('CN-02 · HU02 "Producto agotado": un producto con stock 0 no se puede agregar al carrito',
-    { todo: 'BUG-01: hoy el producto agotado sí se agrega. Se gestiona en la FPI-15' }, () => {
+test('CN-02 · HU02 "Producto agotado": un producto con stock 0 no se puede agregar al carrito (BUG-01)', () => {
     const resultado = agregarAlCarrito([], catalogo[2], 1);
     assert.equal(resultado.ok, false);
+    assert.equal(resultado.mensaje, '"Arena Sanitaria Gatos 4kg" está agotado.');
+    assert.deepEqual(resultado.carrito, []);
 });
 
 test('CN-03 · HU04: con 2 unidades en el carrito y stock 3, pedir 2 más se rechaza y el carrito no cambia', () => {
