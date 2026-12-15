@@ -273,7 +273,7 @@ function actualizarVistaCarrito() {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    filtrarInicio('todos');
+    window.filtrarInicio('todos');
     renderizarCatalogo();
     actualizarVistaCarrito();
 
