@@ -8,6 +8,13 @@ const session = require('express-session');
 require('dotenv').config();
 
 const { pool, verificarConexionBD } = require('./config/db');
+const {
+    asegurarAdminInicial,
+    registrarCliente,
+    iniciarSesion,
+    obtenerSesionActual,
+    cerrarSesion
+} = require('./controllers/authController');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -28,15 +35,21 @@ app.use(session({
     resave: false,
     saveUninitialized: false,
     cookie: {
-        httpOnly: true, // Protege la sesión contra accesos maliciosos desde el navegador
-        maxAge: 1000 * 60 * 60 * 4 // Duración de 4 horas
+        httpOnly: true,
+        maxAge: 1000 * 60 * 60 * 4
     }
 }));
 
 // 3. Servir los archivos visuales de la carpeta "public"
 app.use(express.static(path.join(__dirname, '../public')));
 
-// 4. RUTA DE PRUEBA Y CATÁLOGO REAL DESDE MYSQL
+// 4. RUTAS DE AUTENTICACIÓN Y USUARIOS (FASE 8)
+app.post('/api/auth/registro', registrarCliente);
+app.post('/api/auth/login', iniciarSesion);
+app.get('/api/auth/sesion', obtenerSesionActual);
+app.post('/api/auth/logout', cerrarSesion);
+
+// 5. RUTA DE CATÁLOGO REAL DESDE MYSQL
 app.get('/api/productos', async (req, res) => {
     try {
         const [filas] = await pool.execute(
@@ -55,7 +68,7 @@ app.get('/api/productos', async (req, res) => {
     }
 });
 
-// 5. RUTA PARA OBTENER LOS SERVICIOS DE PELUQUERÍA Y VETERINARIA DESDE MYSQL
+// 6. RUTA DE SERVICIOS DESDE MYSQL
 app.get('/api/servicios', async (req, res) => {
     try {
         const [filas] = await pool.execute(
@@ -71,10 +84,11 @@ app.get('/api/servicios', async (req, res) => {
     }
 });
 
-// 6. Iniciar el servidor y probar la conexión a MySQL
+// 7. Iniciar el servidor, verificar MySQL y asegurar cuenta Admin
 app.listen(PORT, async () => {
     console.log('==========================================================');
     console.log(`🐾 Servidor de PETLY (La Yunta) activo en: http://localhost:${PORT}`);
     await verificarConexionBD();
+    await asegurarAdminInicial();
     console.log('==========================================================');
 });

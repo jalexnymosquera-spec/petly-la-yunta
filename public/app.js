@@ -1,10 +1,9 @@
-
 // =========================================================================
-// PETLY - LA YUNTA | Lógica de Interfaz Pública (Catálogo, Buscador y Carrito)
+// PETLY - LA YUNTA | Lógica de la interfaz pública (vistas, catálogo y carrito)
+// Antes estaba embebida en index.html; las reglas puras están en js/logica-catalogo.js
 // =========================================================================
 
-// Catálogo inicial de respaldo (se sincronizará con la API de MySQL en la Fase 7)
-let productosCatalogo = [
+const productosCatalogo = [
     {
         id_producto: 1,
         id_categoria: 1,
@@ -13,8 +12,9 @@ let productosCatalogo = [
         precio: 98000,
         precio_promocion: 89900,
         en_promocion: true,
+        mas_vendido: true,
         stock: 18,
-        icono: 'bi-Archive-fill'
+        icono: 'bi-bag-heart-fill'
     },
     {
         id_producto: 2,
@@ -24,8 +24,9 @@ let productosCatalogo = [
         precio: 46000,
         precio_promocion: null,
         en_promocion: false,
+        mas_vendido: true,
         stock: 12,
-        icono: 'bi-bag-heart-fill'
+        icono: 'bi-box2-heart-fill'
     },
     {
         id_producto: 3,
@@ -35,6 +36,7 @@ let productosCatalogo = [
         precio: 24500,
         precio_promocion: 21000,
         en_promocion: true,
+        mas_vendido: false,
         stock: 25,
         icono: 'bi-droplet-half'
     },
@@ -46,6 +48,7 @@ let productosCatalogo = [
         precio: 35000,
         precio_promocion: null,
         en_promocion: false,
+        mas_vendido: true,
         stock: 4,
         icono: 'bi-award-fill'
     },
@@ -55,202 +58,262 @@ let productosCatalogo = [
         nombre_producto: 'Suplemento Multivitamínico Mascotas 120ml',
         descripcion: 'Refuerzo de defensas, calcio y energía para mascotas en crecimiento o recuperación.',
         precio: 32000,
-        precio_promocion: null,
-        en_promocion: false,
+        precio_promocion: 28500,
+        en_promocion: true,
+        mas_vendido: false,
         stock: 15,
         icono: 'bi-capsule-pill'
     }
 ];
 
 let carrito = JSON.parse(localStorage.getItem('petly_carrito')) || [];
-let categoriaActual = 'todas';
 
-// Formatear pesos colombianos (COP)
-function formatearCOP(valor) {
-    return '$' + Number(valor).toLocaleString('es-CO') + ' COP';
-}
+window.cambiarVista = function(nombreVista) {
+    document.querySelectorAll('.vista-apartado').forEach(sec => sec.classList.remove('activa'));
+    document.getElementById('vista-' + nombreVista)?.classList.add('activa');
 
-// Mostrar mensajes claros de confirmación o error
+    document.querySelectorAll('.nav-link-petly').forEach(link => link.classList.remove('active'));
+    document.getElementById('nav-' + nombreVista)?.classList.add('active');
+
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
 function mostrarAlerta(mensaje, tipo = 'success') {
     const contenedor = document.getElementById('contenedorAlertas');
+    if (!contenedor) return;
     contenedor.innerHTML = `
-        <div class="alert alert-${tipo} alert-dismissible fade show shadow-sm" role="alert">
-            <i class="bi ${tipo === 'success' ? 'bi-check-circle-fill' : 'bi-exclamation-triangle-fill'} me-2"></i>
-            ${mensaje}
+        <div class="alert alert-${tipo} alert-dismissible fade show rounded-3 shadow-sm" role="alert">
+            <i class="bi bi-check2-circle me-2"></i>${escaparHTML(mensaje)}
             <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         </div>
     `;
 }
 
-// Pintar tarjetas de productos en la página
-function renderizarProductos(lista) {
-    const contenedor = document.getElementById('contenedorProductos');
-    if (!contenedor) return;
+// Generar tarjeta de producto con etiquetas de Promoción / Más vendido y selector de cantidad
+function crearTarjetaHTML(prod, prefijoId) {
+    const precioVigente = precioFinal(prod);
+    const inputId = `qty-${prefijoId}-${prod.id_producto}`;
 
-    if (lista.length === 0) {
-        contenedor.innerHTML = `
-            <div class="col-12 text-center py-5">
-                <p class="text-muted fs-5">No encontramos productos que coincidan con tu búsqueda.</p>
-            </div>
-        `;
-        return;
-    }
-
-    contenedor.innerHTML = lista.map(prod => {
-        const precioFinal = prod.en_promocion && prod.precio_promocion ? prod.precio_promocion : prod.precio;
-        return `
-            <div class="col-sm-6 col-lg-4">
-                <div class="product-card">
-                    <div class="product-img-wrapper">
-                        ${prod.en_promocion ? '<span class="badge-promo">🔥 OFERTA</span>' : ''}
-                        <span class="badge-stock">Stock: ${prod.stock} disp.</span>
-                        <i class="bi bi-box2-heart"></i>
+    return `
+        <div class="col-sm-6 col-lg-4">
+            <div class="product-card">
+                <div class="product-img-wrapper">
+                    ${prod.en_promocion ? '<span class="badge-promo"><i class="bi bi-tag-fill me-1"></i>PROMOCIÓN</span>' : ''}
+                    ${prod.mas_vendido ? '<span class="badge-bestseller"><i class="bi bi-star-fill me-1"></i>Más Vendido del Mes</span>' : ''}
+                    <span class="badge-stock">Stock: ${prod.stock}</span>
+                    <i class="bi ${prod.icono}" style="font-size: 3.6rem; color: var(--green-primary);"></i>
+                </div>
+                <div class="p-3 d-flex flex-column flex-grow-1">
+                    <h5 class="fw-bold mb-1" style="font-size: 1.08rem;">${escaparHTML(prod.nombre_producto)}</h5>
+                    <p class="text-muted small flex-grow-1 mb-2">${escaparHTML(prod.descripcion)}</p>
+                    <div class="mb-3">
+                        ${prod.en_promocion ? `<span class="price-old">${formatearCOP(prod.precio)}</span>` : ''}
+                        <span class="price-current">${formatearCOP(precioVigente)}</span>
                     </div>
-                    <div class="p-3 d-flex flex-column flex-grow-1">
-                        <h5 class="fw-bold mb-1">${prod.nombre_producto}</h5>
-                        <p class="text-muted small flex-grow-1">${prod.descripcion}</p>
-                        <div class="mb-3">
-                            ${prod.en_promocion ? `<span class="price-old">${formatearCOP(prod.precio)}</span>` : ''}
-                            <span class="price-current">${formatearCOP(precioFinal)}</span>
+
+                    <!-- Selector de Cantidad (- 1 +) -->
+                    <div class="d-flex align-items-center justify-content-between mb-3 pt-2 border-top">
+                        <span class="small fw-semibold text-muted">Cantidad:</span>
+                        <div class="qty-selector">
+                            <button type="button" class="qty-btn" onclick="ajustarInputCantidad('${inputId}', -1, ${prod.stock})">-</button>
+                            <input type="number" id="${inputId}" class="qty-input" value="1" min="1" max="${prod.stock}" readonly>
+                            <button type="button" class="qty-btn" onclick="ajustarInputCantidad('${inputId}', 1, ${prod.stock})">+</button>
                         </div>
-                        <div class="d-flex gap-2">
-                            <button class="btn btn-outline-petly btn-sm w-50" onclick="verFichaProducto(${prod.id_producto})">
-                                <i class="bi bi-eye me-1"></i>Ver ficha
-                            </button>
-                            <button class="btn btn-petly-green btn-sm w-50" onclick="agregarAlCarrito(${prod.id_producto})">
-                                <i class="bi bi-cart-plus me-1"></i>Agregar
-                            </button>
-                        </div>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button class="btn btn-outline-petly btn-sm w-50" onclick="verFichaProducto(${prod.id_producto})">
+                            Ver ficha
+                        </button>
+                        <button class="btn btn-petly-green btn-sm w-50" onclick="agregarConCantidad(${prod.id_producto}, '${inputId}')">
+                            <i class="bi bi-cart-plus me-1"></i>Agregar
+                        </button>
                     </div>
                 </div>
             </div>
-        `;
-    }).join('');
+        </div>
+    `;
 }
 
-// Ver ficha individual de un producto
+window.ajustarInputCantidad = function(inputId, cambio, stockMax) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    let valorActual = parseInt(input.value) || 1;
+    let nuevoValor = valorActual + cambio;
+    if (nuevoValor < 1) nuevoValor = 1;
+    if (nuevoValor > stockMax) {
+        nuevoValor = stockMax;
+        mostrarAlerta(`Solo hay ${stockMax} unidades disponibles en inventario.`, 'warning');
+    }
+    input.value = nuevoValor;
+};
+
+// Filtrar el apartado de Promociones y Mejores Ventas en la página de Inicio
+window.filtrarInicio = function(filtro, botonClick) {
+    if (botonClick) {
+        document.querySelectorAll('#tabsDestacadosInicio button').forEach(b => b.classList.remove('active'));
+        botonClick.classList.add('active');
+    }
+    const contInicio = document.getElementById('contenedorDestacadosInicio');
+    if (!contInicio) return;
+
+    let lista = productosCatalogo;
+    if (filtro === 'promociones') {
+        lista = productosCatalogo.filter(p => p.en_promocion);
+    } else if (filtro === 'mas_vendidos') {
+        lista = productosCatalogo.filter(p => p.mas_vendido);
+    } else {
+        lista = productosCatalogo.filter(p => p.en_promocion || p.mas_vendido).slice(0, 3);
+    }
+
+    contInicio.innerHTML = lista.map(p => crearTarjetaHTML(p, 'home')).join('');
+};
+
+function renderizarCatalogo(listaCatalogo = productosCatalogo) {
+    const contCatalogo = document.getElementById('contenedorProductos');
+    if (!contCatalogo) return;
+    if (listaCatalogo.length === 0) {
+        contCatalogo.innerHTML = `<div class="col-12 text-center py-5"><p class="text-muted">No se encontraron productos para esta búsqueda.</p></div>`;
+    } else {
+        contCatalogo.innerHTML = listaCatalogo.map(p => crearTarjetaHTML(p, 'cat')).join('');
+    }
+}
+
 window.verFichaProducto = function(idProducto) {
     const prod = productosCatalogo.find(p => p.id_producto === idProducto);
     if (!prod) return;
-    const precioFinal = prod.en_promocion && prod.precio_promocion ? prod.precio_promocion : prod.precio;
+    const precioVigente = precioFinal(prod);
+    const modalInputId = `qty-modal-${prod.id_producto}`;
 
     document.getElementById('detalleTitulo').textContent = prod.nombre_producto;
     document.getElementById('detalleCuerpo').innerHTML = `
-        <div class="text-center mb-3 p-4 rounded-3 bg-light text-success display-3">
-            <i class="bi bi-box2-heart"></i>
+        <div class="text-center mb-3 p-4 rounded-3" style="background: var(--yellow-cornsilk);">
+            <i class="bi ${prod.icono}" style="font-size: 3.8rem; color: var(--green-primary);"></i>
         </div>
-        <p class="text-muted">${prod.descripcion}</p>
-        <div class="d-flex justify-content-between align-items-center bg-light p-3 rounded-3 mb-3">
-            <span>Precio en La Yunta:</span>
-            <span class="fs-4 fw-bold text-success">${formatearCOP(precioFinal)}</span>
+        <p class="text-muted">${escaparHTML(prod.descripcion)}</p>
+        <div class="d-flex justify-content-between align-items-center p-3 rounded-3 mb-3" style="background: #f4f6f0;">
+            <span class="fw-semibold">Precio unitario:</span>
+            <span class="fs-4 fw-bold" style="color: var(--green-deeper);">${formatearCOP(precioVigente)}</span>
         </div>
-        <p class="small text-muted mb-3"><i class="bi bi-check2-circle text-success me-1"></i>Unidades disponibles en tienda: <strong>${prod.stock}</strong></p>
-        <button class="btn btn-petly-yellow w-100" onclick="agregarAlCarrito(${prod.id_producto})" data-bs-dismiss="modal">
+        <div class="d-flex justify-content-between align-items-center mb-4">
+            <span class="fw-semibold small">Cantidad (Disponibles: ${prod.stock}):</span>
+            <div class="qty-selector">
+                <button type="button" class="qty-btn" onclick="ajustarInputCantidad('${modalInputId}', -1, ${prod.stock})">-</button>
+                <input type="number" id="${modalInputId}" class="qty-input" value="1" min="1" max="${prod.stock}" readonly>
+                <button type="button" class="qty-btn" onclick="ajustarInputCantidad('${modalInputId}', 1, ${prod.stock})">+</button>
+            </div>
+        </div>
+        <button class="btn btn-petly-yellow w-100" onclick="agregarConCantidad(${prod.id_producto}, '${modalInputId}')" data-bs-dismiss="modal">
             <i class="bi bi-cart-plus me-1"></i> Agregar al Carrito
         </button>
     `;
-    const modal = new bootstrap.Modal(document.getElementById('modalDetalleProducto'));
-    modal.show();
+    new bootstrap.Modal(document.getElementById('modalDetalleProducto')).show();
 };
 
-// Agregar producto al carrito
-window.agregarAlCarrito = function(idProducto) {
+window.agregarConCantidad = function(idProducto, inputId) {
     const prod = productosCatalogo.find(p => p.id_producto === idProducto);
     if (!prod) return;
 
+    const inputElem = document.getElementById(inputId);
+    const cantidadElegida = inputElem ? (parseInt(inputElem.value) || 1) : 1;
+
     const itemExistente = carrito.find(item => item.id_producto === idProducto);
-    const precioFinal = prod.en_promocion && prod.precio_promocion ? prod.precio_promocion : prod.precio;
+    const precioVigente = precioFinal(prod);
 
     if (itemExistente) {
-        if (itemExistente.cantidad >= prod.stock) {
-            mostrarAlerta('No puedes agregar más unidades que el stock disponible.', 'warning');
+        if (itemExistente.cantidad + cantidadElegida > prod.stock) {
+            mostrarAlerta(`Superas el stock disponible (${prod.stock} unidades).`, 'warning');
             return;
         }
-        itemExistente.cantidad += 1;
+        itemExistente.cantidad += cantidadElegida;
     } else {
         carrito.push({
             id_producto: prod.id_producto,
             nombre: prod.nombre_producto,
-            precio: precioFinal,
-            cantidad: 1
+            precio: precioVigente,
+            stockMax: prod.stock,
+            cantidad: cantidadElegida
         });
     }
 
+    if (inputElem) inputElem.value = 1;
     actualizarVistaCarrito();
-    mostrarAlerta(`¡"${prod.nombre_producto}" se agregó a tu carrito!`);
+    mostrarAlerta(`Se agregaron ${cantidadElegida} unidad(es) de "${prod.nombre_producto}" al carrito.`);
 };
 
-// Actualizar contador y modal del carrito
+window.cambiarCantidadEnCarrito = function(indice, cambio) {
+    const item = carrito[indice];
+    if (!item) return;
+    const nuevaCant = item.cantidad + cambio;
+    if (nuevaCant <= 0) {
+        carrito.splice(indice, 1);
+    } else if (nuevaCant <= item.stockMax) {
+        item.cantidad = nuevaCant;
+    } else {
+        mostrarAlerta(`Stock máximo alcanzado (${item.stockMax} unidades).`, 'warning');
+    }
+    actualizarVistaCarrito();
+};
+
 function actualizarVistaCarrito() {
     localStorage.setItem('petly_carrito', JSON.stringify(carrito));
-    const totalUnidades = carrito.reduce((acc, item) => acc + item.cantidad, 0);
-    const totalPrecio = carrito.reduce((acc, item) => acc + (item.precio * item.cantidad), 0);
+    const { unidades, total } = calcularTotalesCarrito(carrito);
 
-    document.getElementById('contadorCarrito').textContent = totalUnidades;
-    document.getElementById('totalCarrito').textContent = formatearCOP(totalPrecio);
+    document.getElementById('contadorCarrito').textContent = unidades;
+    document.getElementById('totalCarrito').textContent = formatearCOP(total);
 
     const contenedorLista = document.getElementById('listaCarrito');
     if (carrito.length === 0) {
-        contenedorLista.innerHTML = `<p class="text-center text-muted my-3">Tu carrito está vacío por ahora.</p>`;
+        contenedorLista.innerHTML = `<p class="text-center text-muted my-4">Tu carrito de compras está vacío.</p>`;
         return;
     }
 
     contenedorLista.innerHTML = carrito.map((item, idx) => `
-        <div class="d-flex justify-content-between align-items-center border-bottom py-2">
+        <div class="d-flex flex-wrap justify-content-between align-items-center border-bottom py-3 gap-2">
             <div>
-                <h6 class="fw-bold mb-0">${item.nombre}</h6>
-                <small class="text-muted">${formatearCOP(item.precio)} x ${item.cantidad} und.</small>
+                <h6 class="fw-bold mb-0">${escaparHTML(item.nombre)}</h6>
+                <small class="text-muted">${formatearCOP(item.precio)} c/u</small>
             </div>
-            <div class="d-flex align-items-center gap-2">
-                <span class="fw-bold text-success">${formatearCOP(item.precio * item.cantidad)}</span>
-                <button class="btn btn-sm btn-outline-danger" onclick="eliminarDelCarrito(${idx})">
-                    <i class="bi bi-trash"></i>
-                </button>
+            <div class="d-flex align-items-center gap-3">
+                <div class="qty-selector">
+                    <button class="qty-btn" onclick="cambiarCantidadEnCarrito(${idx}, -1)">-</button>
+                    <span class="px-2 fw-bold">${item.cantidad}</span>
+                    <button class="qty-btn" onclick="cambiarCantidadEnCarrito(${idx}, 1)">+</button>
+                </div>
+                <span class="fw-bold" style="color: var(--green-deeper); min-width: 105px; text-align: right;">
+                    ${formatearCOP(item.precio * item.cantidad)}
+                </span>
             </div>
         </div>
     `).join('');
 }
 
-window.eliminarDelCarrito = function(indice) {
-    carrito.splice(indice, 1);
-    actualizarVistaCarrito();
-};
-
-// Inicializar filtros y buscador cuando cargue la página
 document.addEventListener('DOMContentLoaded', () => {
-    renderizarProductos(productosCatalogo);
+    filtrarInicio('todos');
+    renderizarCatalogo();
     actualizarVistaCarrito();
 
-    // Configurar fecha mínima de citas para hoy
     const inputFecha = document.getElementById('citaFecha');
-    if (inputFecha) {
-        inputFecha.min = new Date().toISOString().split('T')[0];
-    }
+    if (inputFecha) inputFecha.min = new Date().toISOString().split('T')[0];
 
-    // Buscador en tiempo real
     document.getElementById('inputBuscador')?.addEventListener('input', (e) => {
-        const texto = e.target.value.toLowerCase();
-        const filtrados = productosCatalogo.filter(p =>
-            p.nombre_producto.toLowerCase().includes(texto) ||
-            p.descripcion.toLowerCase().includes(texto)
-        );
-        renderizarProductos(filtrados);
+        renderizarCatalogo(filtrarPorTexto(productosCatalogo, e.target.value));
     });
 
-    // Botones de categoría
     document.querySelectorAll('#filtrosCategorias button').forEach(boton => {
         boton.addEventListener('click', () => {
             document.querySelectorAll('#filtrosCategorias button').forEach(b => b.classList.remove('active'));
             boton.classList.add('active');
-
-            const cat = boton.getAttribute('data-categoria');
-            if (cat === 'todas') {
-                renderizarProductos(productosCatalogo);
-            } else if (cat === 'promociones') {
-                renderizarProductos(productosCatalogo.filter(p => p.en_promocion));
-            } else {
-                renderizarProductos(productosCatalogo.filter(p => String(p.id_categoria) === cat));
-            }
+            renderizarCatalogo(filtrarPorCategoria(productosCatalogo, boton.getAttribute('data-categoria')));
         });
     });
+
+    document.getElementById('formAgendarCita')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const mascota = document.getElementById('citaNombreMascota').value;
+        const fecha = document.getElementById('citaFecha').value;
+        mostrarAlerta(`Cita registrada con éxito para ${mascota} el ${fecha}.`);
+        e.target.reset();
+    });
 });
+    
